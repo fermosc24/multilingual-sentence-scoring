@@ -70,6 +70,28 @@ python score_sentences.py sentences.txt --lang en --output results.csv --batch-s
 
 Automatic device selection prefers MPS, then CUDA, then CPU. Reduce the batch size if BERT inference runs out of memory. The batch size does not affect XGLM scoring, which processes sentences individually.
 
+## Python library interface
+
+The same module can be imported without parsing command-line arguments or loading models. Place `score_sentences.py` on your Python import path (for example, in the directory containing your notebook or script).
+
+```python
+from score_sentences import score_sentence, SentenceScorer
+
+result = score_sentence("This is an example sentence.", lang="en")
+print(result["log_p_xglm"])
+```
+
+For repeated calls, reuse a scorer to keep models in memory. Both BERT methods share a single loaded BERT model.
+
+```python
+scorer = SentenceScorer(methods=["xglm", "bert", "bert_l2r"],
+                        device="auto", batch_size=8)
+for sentence in ["This is a sentence.", "This is another sentence."]:
+    print(scorer.score_sentence(sentence, lang="en"))
+```
+
+Both interfaces accept optional language codes, method selection, device and batch size (the latter three are set at construction for `SentenceScorer`). Models load lazily. Results are dictionaries containing `lang`, all three language coverage flags, and the selected methods' `log_p_*`, `n_tokens_*`, `I_*`, `mean_log_p_*` and `mean_I_*` values. Missing language flags are `None`. Within-language z-scores are not returned for a single sentence because they require a sample of sentences. Unsupported languages warn but are still scored. No files or checkpoints are written by the library interface. The existing command-line interface is unchanged.
+
 ## Output
 
 By default, `sentences.txt` produces `sentences.scores.csv` and `sentences.scores.csv.sha256`. The CSV does not contain the original sentence text.
