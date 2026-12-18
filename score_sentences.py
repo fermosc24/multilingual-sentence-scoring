@@ -1,5 +1,7 @@
 import argparse
 import hashlib
+import warnings
+import re
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -7,15 +9,34 @@ import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoModelForMaskedLM
 from tqdm import tqdm
 
+# Documented training-language coverage (not validated scoring accuracy).
+# https://huggingface.co/facebook/xglm-564M
+XGLM_LANGUAGES = frozenset("""
+ar bg bn ca de el en es et eu fi fr hi ht id it ja ko my pt qu ru sw ta te th tr ur vi zh
+""".split())
+# https://github.com/google-research/bert/blob/master/multilingual.md
+BERT_LANGUAGES = frozenset("""
+af sq ar an hy ast az ba eu bar be bn bpy bs br bg my ca ceb ce zh cv hr cs da nl en et fi fr gl ka de el gu ht he hi hu is io id ga it ja jv kn kk ky ko la lv lt lmo nds lb mk mg ms ml mr min ne new nb nn oc fa pms pl pt pa ro ru sco sr hbs scn sk sl azb es su sw sv tl tg ta tt te tr uk ur uz vi vo war cy fy pnb yo th mn
+""".split())
+# Norwegian macrolanguage and legacy Serbo-Croatian identifier.
+LANGUAGE_ALIASES = {'no': 'nb', 'sh': 'hbs'}
+LANGUAGE_SUPPORT = {'xglm': XGLM_LANGUAGES, 'bert': BERT_LANGUAGES,
+                    'bert_l2r': BERT_LANGUAGES}
+FLAG_COLUMNS = ['supported_' + k for k in LANGUAGE_SUPPORT]
+
 p = argparse.ArgumentParser()
 p.add_argument('input', type=Path, help='UTF-8 text, one sentence per line')
-p.add_argument('--lang', default='', help='Optional language identifier, e.g. en, fi, tr')
+p.add_argument('--lang', default='', help='Optional ISO language identifier (2 or 3 letters), e.g. en, fi, ast')
 p.add_argument('--output', type=Path, default=None)
 p.add_argument('--batch-size', type=int, default=8)
 p.add_argument('--methods', nargs='+', choices=['xglm','bert','bert_l2r'], default=['xglm','bert','bert_l2r'])
 p.add_argument('--device', choices=['auto','cpu','mps','cuda'], default='auto')
 p.add_argument('--checkpoint-every', type=int, default=10)
 a = p.parse_args()
+a.lang = a.lang.strip().lower()
+if a.lang and not re.fullmatch(r'[a-z]{2,3}', a.lang):
+    p.error('--lang must be a two- or three-letter language code')
+
 if a.checkpoint_every < 1: p.error('--checkpoint-every must be positive')
 if a.batch_size < 1: p.error('--batch-size must be positive')
 if a.output is None: a.output = a.input.with_suffix('.scores.csv')
@@ -43,8 +64,16 @@ if Path(a.output).exists():
         raise ValueError('Existing output cannot be verified against input; choose a new output filename')
     if not old[keys].equals(df[keys]):
         raise ValueError('Existing output does not match input')
-    for c in old.columns.difference(['sentence_id','sentence','lang']):
+    for c in old.columns.difference(['sentence_id','sentence','lang'] + FLAG_COLUMNS):
         df[c] = pd.to_numeric(old[c].replace('', np.nan), errors='raise')
+
+# Recompute flags even when resuming an older checkpoint.
+lookup_lang = LANGUAGE_ALIASES.get(a.lang, a.lang)
+for key, languages in LANGUAGE_SUPPORT.items():
+    supported = lookup_lang in languages if lookup_lang else pd.NA
+    df['supported_' + key] = pd.array([supported] * len(df), dtype='boolean')
+    if a.lang and key in a.methods and not supported:
+        warnings.warn(f'{a.lang}: not in documented training languages for {key}; scoring will continue.')
 
 methods = [(k, 'facebook/xglm-564M' if k == 'xglm' else 'bert-base-multilingual-cased', k == 'xglm') for k in dict.fromkeys(a.methods)]
 

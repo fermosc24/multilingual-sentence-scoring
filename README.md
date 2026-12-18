@@ -9,6 +9,7 @@ A Python command-line tool for estimating sentence log-likelihood, pseudo-log-li
 - Within-word left-to-right PLL (PLL-word-l2r; Kauf and Ivanova, 2023).
 - Automatic Apple Metal (MPS), NVIDIA CUDA or CPU device selection.
 - Batched masked-token inference, progress bars and resumable checkpoints.
+- Model-specific training-language coverage flags and non-blocking warnings.
 - Total and per-subword scores in nats and bits, plus within-language standardisation.
 
 ## Installation
@@ -43,7 +44,7 @@ Compute all three measures:
 python score_sentences.py sentences.txt --lang en
 ```
 
-The language identifier is optional metadata, not a conditioning input to the models. For multilingual corpora, process each language in a separate file if language-specific standardisation is required. The models are not fine-tuned or translated for individual languages.
+The language identifier is optional metadata, not a conditioning input to the models. Use two-letter ISO 639-1 codes where available and three-letter codes otherwise (e.g. `ast`). Codes are stripped of surrounding whitespace and converted to lowercase; the script accepts two or three ASCII letters but does not validate membership in the ISO registry. The identifier applies to the entire input file. For multilingual corpora, process each language in a separate file if language-specific standardisation is required. The models are not fine-tuned or translated for individual languages.
 
 Select methods, change the output path, or adjust the masking batch size:
 
@@ -59,7 +60,7 @@ python score_sentences.py sentences.txt --lang en --output results.csv --batch-s
 | Argument | Default | Description |
 | --- | --- | --- |
 | `input` | Required | UTF-8 text file, one sentence per line |
-| `--lang` | Empty | Language label, e.g. `en`, `es`, `fi` |
+| `--lang` | Empty | Language code, e.g. `en`, `es`, `fi`, `ast` |
 | `--output` | `<input stem>.scores.csv` | Output CSV path |
 | `--methods` | `xglm bert bert_l2r` | One or more scoring methods |
 | `--batch-size` | `8` | Number of masked variants per BERT batch |
@@ -77,6 +78,9 @@ By default, `sentences.txt` produces `sentences.scores.csv` and `sentences.score
 | --- | --- |
 | `sentence_id` | Original input line number |
 | `lang` | Optional language label |
+| `supported_xglm` | Whether the language is in the embedded XGLM training-language list |
+| `supported_bert` | Whether the language is in the embedded multilingual BERT training-language list |
+| `supported_bert_l2r` | Same coverage flag as `supported_bert` |
 | `log_p_*` | Total log-likelihood or pseudo-log-likelihood (natural logarithms; nats) |
 | `n_tokens_*` | Number of scored subword tokens |
 | `I_*` | Total surprisal or pseudo-surprisal (bits) |
@@ -88,7 +92,52 @@ The suffix `*` is replaced by `xglm`, `bert`, or `bert_l2r`, depending on the se
 
 ### Checkpointing and resumption
 
-Run the same command again to resume an interrupted computation. Keep the output CSV and its `.sha256` companion together. The hash verifies that the original input file has not changed, and the script checks line identifiers and language labels. To score modified input, choose a new output filename. Derived measures are recomputed after each method completes; they may be incomplete in an interrupted run.
+Run the same command again to resume an interrupted computation. Keep the output CSV and its `.sha256` companion together. The hash verifies that the original input file has not changed, and the script checks line identifiers and language labels. To score modified input, choose a new output filename. Coverage flags are recomputed on resumption, including for older checkpoints that lack them, without rescoring completed sentences. Derived measures are recomputed after each method completes; they may be incomplete in an interrupted run.
+
+## Language coverage
+
+All three coverage flags are written regardless of the selected scoring methods. `True` indicates membership in the corresponding embedded training-language list; `False` indicates absence from that list. If `--lang` is omitted, the flags are missing (empty CSV fields). Unsupported languages trigger warnings for selected methods but scoring continues. The two BERT flags are identical because both methods use the same model.
+
+For coverage lookup only, `no` is mapped to `nb` and the legacy code `sh` to `hbs`. The supplied language label (normalised to lowercase) is retained in the output.
+
+### Embedded language lists
+
+The following lists reproduce the current script's constants, rather than an independent audit of the training corpora.
+
+**XGLM-564M (30 embedded codes):** [Model documentation](https://huggingface.co/facebook/xglm-564M).
+
+```text
+ar bg bn ca de el en es et eu fi fr
+hi ht id it ja ko my pt qu ru sw ta
+te th tr ur vi zh
+```
+
+**Multilingual BERT (103 embedded codes):** [Model documentation](https://github.com/google-research/bert/blob/master/multilingual.md).
+
+```text
+af an ar ast az azb ba bar be bg bn bpy
+br bs ca ce ceb cs cv cy da de el en
+es et eu fa fi fr fy ga gl gu hbs he
+hi hr ht hu hy id io is it ja jv ka
+kk kn ko ky la lb lmo lt lv mg min mk
+ml mn mr ms my nb nds ne new nl nn oc
+pa pl pms pnb pt ro ru scn sco sk sl sq
+sr su sv sw ta te tg th tl tr tt uk
+ur uz vi vo war yo zh
+```
+
+### Example coverage flags
+
+| `--lang` | `supported_xglm` | `supported_bert` | `supported_bert_l2r` |
+| --- | --- | --- | --- |
+| `en` | True | True | True |
+| `nl` | False | True | True |
+| `ast` | False | True | True |
+| `qu` | True | False | False |
+| `sa` | False | False | False |
+| Omitted | Missing | Missing | Missing |
+
+Coverage flags are metadata, not evidence of reliable probability estimation. A model can produce scores for languages absent from its documented training list, and inclusion does not guarantee scoring quality.
 
 ## Scoring methods
 
