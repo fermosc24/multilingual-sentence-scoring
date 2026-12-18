@@ -145,9 +145,21 @@ Coverage flags are metadata, not evidence of reliable probability estimation. A 
 
 Uses [`facebook/xglm-564M`](https://huggingface.co/facebook/xglm-564M) (Lin et al., 2022). For subword tokens $w_1,\ldots,w_n$, the score is
 
-$$
-\ell_{\mathrm{XGLM}}(s)=\sum_{i=1}^{n}\ln p_\theta(w_i\mid w_{<i}).
-$$
+```math
+\ell_{\mathrm{XGLM}}(s)=\sum_{i=1}^{n}\ln p_\theta(w_i\mid w_{\lt i}).
+```
+
+**Principle.** An autoregressive language model predicts each token from its preceding context only. The chain rule of probability therefore gives the likelihood of the observed token sequence as a product of conditional probabilities. Taking natural logarithms turns this product into a sum and avoids numerical underflow. Here, the units are XGLM subword tokens, not necessarily orthographic words. Punctuation is scored as part of the token sequence.
+
+For example, assuming the illustrative sentence `The dog barked.` is tokenised into four pieces, the factors are:
+
+```math
+p_\theta(\text{The}\mid c)\,p_\theta(\text{dog}\mid c,\text{The})\,p_\theta(\text{barked}\mid c,\text{The dog})\,p_\theta(\text{.}\mid c,\text{The dog barked}),
+```
+
+where $c$ is the initial context token. Actual token boundaries depend on the tokenizer.
+
+**Implementation.** The script tokenises the sentence without automatically adding special tokens, prepends the EOS token as the initial context, and runs a single forward pass. Causal attention prevents each prediction from accessing later tokens, even though the entire sequence is supplied at once. The logits at each position predict the next token; the script applies log-softmax over the vocabulary, selects the log-probability of the observed next token and sums these values. No sampling or generation is involved.
 
 The model receives an initial EOS context token. The observed token log-probabilities are extracted using log-softmax and summed. The final EOS probability is excluded, so this is the likelihood of the observed token sequence as a continuation, not the probability of generating exactly that sentence and terminating.
 
@@ -155,15 +167,32 @@ The model receives an initial EOS context token. The observed token log-probabil
 
 Uses [`bert-base-multilingual-cased`](https://huggingface.co/bert-base-multilingual-cased) (Devlin et al., 2019), following Salazar et al. (2020). Each subword token is masked individually, and the probability assigned to the original token is evaluated given the remaining sentence:
 
-$$
+```math
 \ell_{\mathrm{BERT}}(s)=\sum_{i=1}^{n}\ln p_\theta(w_i\mid s_{\setminus i}).
-$$
+```
 
-Special boundary tokens are excluded from scoring. Because the model uses bidirectional context, this score is not a normalised joint sentence probability.
+**Principle.** BERT is trained to reconstruct masked tokens using context on both sides. Unlike an autoregressive model, it does not directly provide a chain-rule factorisation of a sentence probability. Conventional PLL instead evaluates how predictable each observed token is when the other tokens are visible. In the equation above, the notation denotes replacement of token $i$ with `[MASK]`, not deletion of that token.
+
+For an illustrative four-token sentence, the script constructs the following inputs (boundary tokens omitted here for readability):
+
+| Masked input | Token whose probability is evaluated |
+| --- | --- |
+| `[MASK] dog barked .` | `The` |
+| `The [MASK] barked .` | `dog` |
+| `The dog [MASK] .` | `barked` |
+| `The dog barked [MASK]` | `.` |
+
+**Implementation.** The multilingual BERT WordPiece tokenizer adds its usual boundary tokens. For each non-special token position, the script constructs a copy of the input with that position masked. It processes these copies in batches, extracts the vocabulary logits at the target position, applies log-softmax and accumulates the log-probabilities assigned to the original tokens. A sentence containing $n$ scored tokens requires $n$ masked variants, which can be evaluated in batches of size `--batch-size`.
+
+Special boundary tokens are excluded from scoring. Because the model uses bidirectional context, this score is not a normalised joint sentence probability. Exponentiating the sum produces a product of masked-token conditional probabilities, not a probability distribution over sentences. The score can nevertheless serve as a measure of contextual predictability or acceptability.
+
+**Subword leakage.** If a word is split into several WordPieces, masking just one piece leaves the other pieces visible. These can reveal much of the identity of the word, making reconstruction artificially easy relative to prediction from the surrounding words. This motivates the third method.
 
 ### 3. Within-word left-to-right PLL (`bert_l2r`)
 
 Uses the same multilingual BERT model, following Kauf and Ivanova (2023). When predicting a subword, the target and all subsequent subwords of the same pre-tokenised word are masked. Earlier subwords and the rest of the sentence remain visible.
+
+**Principle.** PLL-word-l2r modifies the masking schedule to reduce the within-word information leakage identified by Kauf and Ivanova (2023). The first piece must be predicted without seeing any piece of the target word; later pieces may use the already revealed prefix of that word. All other words, including words following the target word, remain visible. This is left-to-right prediction *within* a word, not left-to-right prediction of the sentence as a whole.
 
 For example, for a hypothetical three-piece word:
 
@@ -175,19 +204,37 @@ For example, for a hypothetical three-piece word:
 
 Writing $u_j$ for the $j$th pre-tokenised unit and $w_{j,r}$ for its $r$th subword, the score is
 
-$$
-\ell_{\mathrm{l2r}}(s)=\sum_j\sum_r\ln p_\theta(w_{j,r}\mid u_{\setminus j},w_{j,<r}).
-$$
+```math
+\ell_{\mathrm{l2r}}(s)=\sum_j\sum_r\ln p_\theta(w_{j,r}\mid u_{\setminus j},w_{j,\lt r}).
+```
 
 The notation abstracts away from the masked positions present in the actual model input. Word groups are obtained from the fast tokenizer's `word_ids()` alignment, not from a language-specific morphological analyser. This procedure reduces information leakage from subsequent subwords, but remains a pseudo-likelihood.
+
+**Implementation.** The script obtains the final token position of each pre-tokenised unit from the fast tokenizer alignment. For every target position it masks the contiguous span from that position to the end of its unit, evaluates the model, and extracts only the probability of the target piece. The next variant reveals one additional piece of the unit. As in conventional PLL, there is one variant per scored subword and the variants are processed in batches. The model weights and tokenizer are unchanged; only the masking schedule differs.
+
+For a unit containing a single subword, the two BERT methods use exactly the same masked input. For multi-piece units, PLL-word-l2r removes the additional right-hand pieces from the visible context. It need not produce a lower score for every individual sentence, and it does not remove differences in tokenisation across languages. In particular, tokenizer word groups need not correspond to linguistic words in every writing system.
+
+### Comparing the three methods
+
+| Property | XGLM | BERT PLL | BERT PLL-word-l2r |
+| --- | --- | --- | --- |
+| Context from preceding words | Yes | Yes | Yes |
+| Context from following words | No | Yes | Yes |
+| Later pieces of target word visible | No | Yes | No |
+| Scoring inputs per sentence | One | One per scored token | One per scored token |
+| Chain-rule sequence likelihood | Yes (without termination) | No | No |
+
+XGLM is the natural choice when the intended quantity is incremental sequence likelihood or left-to-right surprisal. The two BERT measures instead assess predictability given bidirectional sentence context; PLL-word-l2r is designed to reduce the specific bias introduced by revealing later pieces of a split word. Comparing the two BERT measures isolates the change in masking schedule while holding the pretrained model and tokenisation fixed. Comparing XGLM with either BERT measure additionally changes the model architecture, training corpus, objective and tokenizer, so differences cannot be attributed solely to the direction of context.
+
+For statistical analyses, the total log scores are additive across scored tokens and typically depend strongly on sentence length. Per-token means and within-language standardisation provide alternative summaries but do not make scores from different tokenizers or model families equivalent probabilities. Use the BERT measures as pseudo-log-likelihood predictors rather than interpreting them as calibrated sentence probabilities.
 
 ### Information content
 
 For each method $M$, total information content in bits is
 
-$$
+```math
 I_M(s)=-\frac{\ell_M(s)}{\ln 2}.
-$$
+```
 
 Mean information content divides this quantity by the number of scored subwords. Standardisation subtracts the within-language sample mean and divides by the sample standard deviation.
 
