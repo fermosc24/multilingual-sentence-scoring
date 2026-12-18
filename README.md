@@ -17,9 +17,9 @@ A Python command-line tool for estimating sentence log-likelihood, pseudo-log-li
 Place `score_sentences.py` in your working directory. Python 3.11 is a suggested starting point. In a new Conda environment:
 
 ```bash
-conda create -n sentence-scoring python=3.11 pip
+conda create -n sentence-scoring -c conda-forge python=3.11
 conda activate sentence-scoring
-python -m pip install torch transformers pandas numpy sentencepiece protobuf tqdm
+conda install -c conda-forge pytorch transformers pandas numpy sentencepiece protobuf tqdm
 ```
 
 If you already have a suitable Python environment, only the last command is necessary. The first run downloads the pretrained model weights from Hugging Face; subsequent runs can use the local cache. Internet access and sufficient disk space and memory are required for the initial setup. For platform-specific PyTorch installation instructions, see [PyTorch](https://pytorch.org/get-started/locally/).
