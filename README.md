@@ -211,3 +211,116 @@ Mean information content divides this quantity by the number of scored subwords.
 ## Licence
 
 No software licence has been specified for this repository. The pretrained models and dependencies are subject to their respective licences and terms.
+
+## Appendix: Language codes and names
+
+The table lists every code in the script’s embedded coverage lists, plus the two accepted aliases. Codes use ISO 639-1 where available and ISO 639-3 otherwise, with `hbs` preferred over the deprecated `sh`. Coverage is membership in the script’s lists, not a guarantee of scoring accuracy.
+
+| Code | Language | XGLM | Multilingual BERT (both methods) |
+| --- | --- | --- | --- |
+| `af` | Afrikaans | No | Yes |
+| `an` | Aragonese | No | Yes |
+| `ar` | Arabic | Yes | Yes |
+| `ast` | Asturian | No | Yes |
+| `az` | Azerbaijani | No | Yes |
+| `azb` | South Azerbaijani | No | Yes |
+| `ba` | Bashkir | No | Yes |
+| `bar` | Bavarian | No | Yes |
+| `be` | Belarusian | No | Yes |
+| `bg` | Bulgarian | Yes | Yes |
+| `bn` | Bengali | Yes | Yes |
+| `bpy` | Bishnupriya Manipuri | No | Yes |
+| `br` | Breton | No | Yes |
+| `bs` | Bosnian | No | Yes |
+| `ca` | Catalan | Yes | Yes |
+| `ce` | Chechen | No | Yes |
+| `ceb` | Cebuano | No | Yes |
+| `cs` | Czech | No | Yes |
+| `cv` | Chuvash | No | Yes |
+| `cy` | Welsh | No | Yes |
+| `da` | Danish | No | Yes |
+| `de` | German | Yes | Yes |
+| `el` | Greek | Yes | Yes |
+| `en` | English | Yes | Yes |
+| `es` | Spanish | Yes | Yes |
+| `et` | Estonian | Yes | Yes |
+| `eu` | Basque | Yes | Yes |
+| `fa` | Persian | No | Yes |
+| `fi` | Finnish | Yes | Yes |
+| `fr` | French | Yes | Yes |
+| `fy` | West Frisian | No | Yes |
+| `ga` | Irish | No | Yes |
+| `gl` | Galician | No | Yes |
+| `gu` | Gujarati | No | Yes |
+| `hbs` | Serbo-Croatian | No | Yes |
+| `he` | Hebrew | No | Yes |
+| `hi` | Hindi | Yes | Yes |
+| `hr` | Croatian | No | Yes |
+| `ht` | Haitian Creole | Yes | Yes |
+| `hu` | Hungarian | No | Yes |
+| `hy` | Armenian | No | Yes |
+| `id` | Indonesian | Yes | Yes |
+| `io` | Ido | No | Yes |
+| `is` | Icelandic | No | Yes |
+| `it` | Italian | Yes | Yes |
+| `ja` | Japanese | Yes | Yes |
+| `jv` | Javanese | No | Yes |
+| `ka` | Georgian | No | Yes |
+| `kk` | Kazakh | No | Yes |
+| `kn` | Kannada | No | Yes |
+| `ko` | Korean | Yes | Yes |
+| `ky` | Kirghiz | No | Yes |
+| `la` | Latin | No | Yes |
+| `lb` | Luxembourgish | No | Yes |
+| `lmo` | Lombard | No | Yes |
+| `lt` | Lithuanian | No | Yes |
+| `lv` | Latvian | No | Yes |
+| `mg` | Malagasy | No | Yes |
+| `min` | Minangkabau | No | Yes |
+| `mk` | Macedonian | No | Yes |
+| `ml` | Malayalam | No | Yes |
+| `mn` | Mongolian | No | Yes |
+| `mr` | Marathi | No | Yes |
+| `ms` | Malay (macrolanguage) | No | Yes |
+| `my` | Burmese | Yes | Yes |
+| `nb` | Norwegian Bokmål | No | Yes |
+| `nds` | Low German / Low Saxon | No | Yes |
+| `ne` | Nepali (macrolanguage) | No | Yes |
+| `new` | Newari | No | Yes |
+| `nl` | Dutch | No | Yes |
+| `nn` | Norwegian Nynorsk | No | Yes |
+| `no` | Norwegian (alias for `nb`) | No | Yes |
+| `oc` | Occitan | No | Yes |
+| `pa` | Punjabi | No | Yes |
+| `pl` | Polish | No | Yes |
+| `pms` | Piemontese | No | Yes |
+| `pnb` | Western Punjabi | No | Yes |
+| `pt` | Portuguese | Yes | Yes |
+| `qu` | Quechua | Yes | No |
+| `ro` | Romanian | No | Yes |
+| `ru` | Russian | Yes | Yes |
+| `scn` | Sicilian | No | Yes |
+| `sco` | Scots | No | Yes |
+| `sh` | Serbo-Croatian (legacy code) (alias for `hbs`) | No | Yes |
+| `sk` | Slovak | No | Yes |
+| `sl` | Slovenian | No | Yes |
+| `sq` | Albanian | No | Yes |
+| `sr` | Serbian | No | Yes |
+| `su` | Sundanese | No | Yes |
+| `sv` | Swedish | No | Yes |
+| `sw` | Swahili (macrolanguage) | Yes | Yes |
+| `ta` | Tamil | Yes | Yes |
+| `te` | Telugu | Yes | Yes |
+| `tg` | Tajik | No | Yes |
+| `th` | Thai | Yes | Yes |
+| `tl` | Tagalog | No | Yes |
+| `tr` | Turkish | Yes | Yes |
+| `tt` | Tatar | No | Yes |
+| `uk` | Ukrainian | No | Yes |
+| `ur` | Urdu | Yes | Yes |
+| `uz` | Uzbek | No | Yes |
+| `vi` | Vietnamese | Yes | Yes |
+| `vo` | Volapük | No | Yes |
+| `war` | Waray (Philippines) | No | Yes |
+| `yo` | Yoruba | No | Yes |
+| `zh` | Chinese | Yes | Yes |
